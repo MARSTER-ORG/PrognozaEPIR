@@ -1,6 +1,6 @@
 {
   "schema": "prognozaepir-cloud-learning-v1",
-  "generated_at": "2026-12-02T20:25:07Z",
+  "generated_at": "2026-12-02T20:32:21Z",
   "method": "Full archived model forecast history vs EPIR METAR cloud layers; 0-2/2-6/6-13 km AGL; interval-aware okta MAE; lead-time-aware conservative weighting",
   "min_samples": 12,
   "full_samples": 60,
@@ -1328,7 +1328,7 @@
   },
   "model_verification": {
     "schema": "prognozaepir-model-verification-v1",
-    "generated_at": "2026-12-02T20:26:59Z",
+    "generated_at": "2026-12-02T20:35:40Z",
     "method": "Archived forecast vs corresponding-hour EPIR METAR/SPECI and WMO 12342 SYNOP; wind direction uses regular METAR priority with a centred 3-METAR circular mean for weak/rapidly changing flow; weighted aviation-parameter tolerance score",
     "wind_direction_hold_after_utc": "2026-11-26T08:00:00Z",
     "models": {
@@ -1537,7 +1537,7 @@
         },
         "diagnostics": {
           "schema": "prognozaepir-consensus-diagnostics-v1",
-          "generated_at": "2026-12-02T20:23:49Z",
+          "generated_at": "2026-12-02T20:29:50Z",
           "continuous_error_definition": "forecast_minus_observed",
           "event_vote_threshold": 0.5,
           "reference_policy": {
@@ -3483,89 +3483,5 @@
         }
       }
     }
-  },
-  "convection": {
-    "schema": "prognozaepir-convection-skill-v1",
-    "generated_at": "2026-12-02T20:23:22Z",
-    "station": "EPIR",
-    "method": "Nearest METAR within 45 min paired with deduplicated archived model forecasts; TCU/CB are explicit METAR cloud labels, TS is used only as a weaker deep-convection proxy. Historical model archive has no radar reflectivity, so dBZ thresholds remain operational priors.",
-    "training": {
-      "metar_samples": 18383,
-      "explicit_tcu": 74,
-      "explicit_cb": 88,
-      "ts": 32,
-      "forecast_rows_deduplicated": 51123,
-      "matched_samples": 34312,
-      "effective_weight": 3240.28,
-      "from": "2025-01-01T00:00:00Z",
-      "to": "2026-11-26T08:00:00Z",
-      "label_quality": "explicit_metar"
-    },
-    "reflectivity_priors_dbz": {
-      "cu_signal": 20,
-      "tcu_watch": 30,
-      "tcu_likely": 35,
-      "cb_likely": 40,
-      "cb_strong": 50
-    },
-    "calibration": {
-      "environment_score_bins": [
-        {
-          "min": 0.0,
-          "max": 0.2,
-          "n": 10630,
-          "effective_weight": 989.28,
-          "tcu_or_cb_rate": 0.00363,
-          "cb_rate": 0.0017,
-          "deep_rate": 0.0017
-        },
-        {
-          "min": 0.2,
-          "max": 0.4,
-          "n": 20535,
-          "effective_weight": 1938.07,
-          "tcu_or_cb_rate": 0.0049,
-          "cb_rate": 0.00179,
-          "deep_rate": 0.00179
-        },
-        {
-          "min": 0.4,
-          "max": 0.6,
-          "n": 2984,
-          "effective_weight": 295.56,
-          "tcu_or_cb_rate": 0.02126,
-          "cb_rate": 0.01113,
-          "deep_rate": 0.01113
-        },
-        {
-          "min": 0.6,
-          "max": 0.8,
-          "n": 132,
-          "effective_weight": 14.09,
-          "tcu_or_cb_rate": 0.04337,
-          "cb_rate": 0.03487,
-          "deep_rate": 0.03487
-        },
-        {
-          "min": 0.8,
-          "max": 1.0,
-          "n": 31,
-          "effective_weight": 3.28,
-          "tcu_or_cb_rate": 0.04856,
-          "cb_rate": 0.03313,
-          "deep_rate": 0.03313
-        }
-      ],
-      "global_tcu_or_cb_rate": 0.00649,
-      "global_cb_rate": 0.003,
-      "global_deep_rate": 0.003,
-      "minimum_explicit_labels_for_direct_use": 10
-    },
-    "limitations": [
-      "TCU can exist before a strong radar echo appears.",
-      "CMAX reflectivity does not identify cloud type by itself.",
-      "TS without an explicit CB cloud group is retained as a weak deep-convection label, not silently relabelled as CB.",
-      "Radar/satellite/lightning verification should supersede this environment calibration as those archives grow."
-    ]
   }
 }
