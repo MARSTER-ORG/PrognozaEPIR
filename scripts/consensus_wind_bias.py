@@ -110,7 +110,8 @@ def _consume(acc, forecast, m, s):
 
     pred_dir = forecast.get("wind_direction_deg")
     if (
-        mv.finite(pred_dir)
+        not mv.wind_direction_is_held(forecast.get("valid_time"))
+        and mv.finite(pred_dir)
         and mv.finite(ref["direction_obs_deg"])
         and ref["direction_reliable"]
     ):
@@ -190,6 +191,7 @@ def build_consensus_wind_bias(now=None):
         "reference_policy": {
             "wind_speed": "SYNOP_FIRST_METAR_SPECI_FALLBACK",
             "wind_direction": mv.WIND_DIRECTION_REFERENCE_VERSION,
+            "wind_direction_hold_after_utc": mv.wind_direction_hold_after_utc(),
             "direction_min_reliable_speed_ms": mv.WIND_DIRECTION_MIN_MS,
         },
         "eligible_consensus_samples": eligible_consensus_samples,

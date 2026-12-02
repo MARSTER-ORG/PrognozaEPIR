@@ -3,11 +3,48 @@ from __future__ import annotations
 
 import math
 import unittest
+from unittest.mock import patch
 
 import consensus_wind_bias as cwb
 
 
+import build_historical_model_skill as historical
+import model_verification as mv
+
+
 class ConsensusWindBiasTests(unittest.TestCase):
+    def test_manual_hold_excludes_direction_only_even_after_reports_return(self):
+        forecast = {"wind_direction_deg": 180.0, "wind_speed_ms": 5.0}
+        metar = {"wind_direction_deg": 90.0, "wind_speed_ms": 5.0}
+        synop = {"wind_direction_deg": 90.0, "wind_speed_ms": 5.0}
+        for valid_time, held in (
+            ("2026-11-26T07:00:00Z", False),
+            ("2026-11-26T08:00:00Z", False),
+            ("2026-11-26T09:00:00+01:00", False),
+            ("2026-11-26T08:00:01Z", True),
+            ("2026-11-26T09:00:00Z", True),
+            ("2026-12-03T08:00:00Z", True),
+        ):
+            for m, s in ((metar, None), (None, synop), (metar, synop)):
+                with self.subTest(valid_time=valid_time, metar=bool(m), synop=bool(s)):
+                    f = dict(forecast, valid_time=valid_time)
+                    self.assertEqual(mv.wind_direction_is_held(valid_time), held)
+                    self.assertEqual(
+                        mv.component_scores(f, m, s)["wind"], 100.0 if held else 50.0
+                    )
+                    acc = cwb._new_accumulator()
+                    cwb._consume(acc, f, m, s)
+                    self.assertEqual(acc["speed_errors"], [0.0])
+                    self.assertEqual(acc["direction_errors"], [] if held else [90.0])
+                    self.assertEqual(historical.direction_observation(m, s, valid_time)[3], not held)
+                    direction_only = {"valid_time": valid_time, "wind_direction_deg": 180.0}
+                    self.assertEqual("wind" in mv.component_scores(direction_only, m, s), not held)
+
+    def test_manual_hold_can_be_explicitly_revoked(self):
+        with patch.object(mv, "WIND_DIRECTION_HOLD_AFTER_UTC", None):
+            self.assertFalse(mv.wind_direction_is_held("2026-12-03T08:00:00Z"))
+            self.assertIsNone(mv.wind_direction_hold_after_utc())
+
     def test_signed_direction_wraparound(self):
         self.assertAlmostEqual(cwb.signed_circular_error_deg(5.0, 355.0), 10.0)
         self.assertAlmostEqual(cwb.signed_circular_error_deg(355.0, 5.0), -10.0)

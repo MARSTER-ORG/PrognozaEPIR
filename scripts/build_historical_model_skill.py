@@ -124,7 +124,9 @@ def signed_circular_error(pred, obs):
     return ((float(pred) - float(obs) + 180.0) % 360.0) - 180.0
 
 
-def direction_observation(m, s):
+def direction_observation(m, s, valid_time):
+    if mv.wind_direction_is_held(valid_time):
+        return None, None, None, False
     source = None
     if m and mv.finite(m.get("wind_direction_reference_deg")):
         direction = m.get("wind_direction_reference_deg")
@@ -280,7 +282,7 @@ def main():
             if mv.finite(pred) and mv.finite(obs_value):
                 scalar_errors[(model, bucket, metric)].append(float(pred) - float(obs_value))
 
-        wd_obs, _wd_speed, wd_source, reliable = direction_observation(m, s)
+        wd_obs, _wd_speed, wd_source, reliable = direction_observation(m, s, f.get("valid_time"))
         if wd_source:
             direction_sources[(model, wd_source)] += 1
         if reliable and mv.finite(f.get("wind_direction_deg")) and mv.finite(wd_obs):
@@ -339,6 +341,7 @@ def main():
             "METAR-priority 3-METAR circular wind-direction reference; same-case peer comparison; "
             "raw MAE/RMSE/bias, threshold event skill and monthly stability; METAR visibility 9999 treated as censored >=10 km"
         ),
+        "wind_direction_hold_after_utc": mv.wind_direction_hold_after_utc(),
         "archive": {
             "forecast_rows_loaded": len(forecasts),
             "usable_forecast_cases": usable_forecasts,

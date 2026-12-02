@@ -78,6 +78,11 @@ WIND_DIRECTION_MIN_MS = 1.5
 WIND_DIRECTION_RAPID_CHANGE_DEG = 20.0
 WIND_REFERENCE_HALF_WINDOW_SECONDS = 31 * 60
 
+# Keep the last confirmed EPIR hour in the historical scores. This manual
+# hold has no expiry and is not lifted when fresh observations arrive.
+# Set to None only on explicit instruction to resume direction verification.
+WIND_DIRECTION_HOLD_AFTER_UTC = datetime(2026, 11, 26, 8, 0, tzinfo=timezone.utc)
+
 
 def utcnow():
     return datetime.now(timezone.utc)
@@ -94,6 +99,19 @@ def parse_dt(value):
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(timezone.utc)
     except Exception:
         return None
+
+
+def wind_direction_is_held(valid_time):
+    valid = parse_dt(valid_time)
+    return (
+        WIND_DIRECTION_HOLD_AFTER_UTC is not None
+        and valid is not None
+        and valid > WIND_DIRECTION_HOLD_AFTER_UTC
+    )
+
+
+def wind_direction_hold_after_utc():
+    return iso(WIND_DIRECTION_HOLD_AFTER_UTC) if WIND_DIRECTION_HOLD_AFTER_UTC else None
 
 
 def finite(v):
@@ -557,7 +575,12 @@ def component_scores(f, m, s):
         or not finite(wd_speed_obs)
         or wd_speed_obs >= WIND_DIRECTION_MIN_MS
     )
-    if finite(f.get("wind_direction_deg")) and finite(wd_obs) and direction_reliable:
+    if (
+        not wind_direction_is_held(f.get("valid_time"))
+        and finite(f.get("wind_direction_deg"))
+        and finite(wd_obs)
+        and direction_reliable
+    ):
         wind_parts.append(tol_score(
             circular_error(f["wind_direction_deg"], wd_obs),
             WIND_DIRECTION_RAPID_CHANGE_DEG,
@@ -732,6 +755,7 @@ def build_summary():
             "wind direction uses regular METAR priority with a centred 3-METAR circular mean for weak/rapidly changing flow; "
             "weighted aviation-parameter tolerance score"
         ),
+        "wind_direction_hold_after_utc": wind_direction_hold_after_utc(),
         "models": {},
     }
 
