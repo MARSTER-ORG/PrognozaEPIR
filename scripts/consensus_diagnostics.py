@@ -445,6 +445,7 @@ def build_consensus_diagnostics(now=None):
             "thunderstorm": "METAR_SPECI_TS_THEN_SYNOP_WW17_95_99",
             "wind_speed": wind["reference_policy"]["wind_speed"],
             "wind_direction": wind["reference_policy"]["wind_direction"],
+            "wind_direction_hold_after_utc": mv.wind_direction_hold_after_utc(),
         },
         "overall": overall_summary,
         "by_lead_bucket": by_bucket_summary,
