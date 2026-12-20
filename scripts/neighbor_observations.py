@@ -13,6 +13,7 @@ import html
 import json
 import math
 import os
+import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -297,7 +298,7 @@ def _update_latest(records: list[dict]) -> bool:
 def capture_pilothub_page(station: str, page: str, source_url: str, source: str = SOURCE) -> dict:
     """Extract and persist neighbor METAR/SPECI from an already-fetched page."""
     station = str(station or "").upper()
-    if station not in NEIGHBORS:
+    if station not in NEIGHBORS or (os.environ.get('PROGNOZAEPIR_EPBY_ONLY') == '1' and station != 'EPBY'):
         return {"station": station, "decoded": 0, "added": 0, "latest_changed": False}
     records = _extract(page, station, source_url, source)
     added = 0
@@ -309,3 +310,4 @@ def capture_pilothub_page(station: str, page: str, source_url: str, source: str 
     newest = max((r.get("message_time") or "" for r in records), default=None)
     print(f"Neighbor OBS {station}: decoded={len(records)} added={added} newest={newest or 'none'}")
     return {"station": station, "decoded": len(records), "added": added, "latest_changed": latest_changed, "newest": newest}
+

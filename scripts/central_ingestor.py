@@ -258,43 +258,11 @@ def cycle(*, publish: bool, state_path: Path) -> dict:
     archive_before_acquisition = archive_payload_state()
 
     try:
-        results.append(run_step("observations-primary", script("collect_epir_observations.py"), attempts=2, timeout=120))
-        results.append(run_step("synop-supplement", script("supplement_synop_12342.py"), attempts=2, timeout=90))
-
-        # Ogimet FM-12 may omit 12342; periodically consult the independent
-        # WIS2/BUFR source. It writes original reported observations only.
-        utc_cycle = datetime.now(timezone.utc)
-        if utc_cycle.minute < 6:
-            results.append(run_step("synop-wis2", script("supplement_synop_wis2.py"), attempts=1, timeout=90))
-        else:
-            skipped.append("synop-wis2-hourly")
-
-        # Fill historical TAF/SYNOP gaps from real dated bulletins, not model
-        # extrapolation. The recovery script upserts older rows to Supabase
-        # directly because the normal mirror only scans recent days.
-        if utc_cycle.hour % 6 == 0 and utc_cycle.minute < 6:
-            results.append(run_step("message-gap-recovery", script("recover_recent_message_gaps.py"), attempts=1, timeout=150))
-        else:
-            skipped.append("message-gap-recovery-6h")
-
-
-        metar_precheck = run_step(
-            "metar-precheck",
-            script("check_epir_archive_freshness.py", "--metar-only"),
-            attempts=1,
-            timeout=30,
-        )
-        results.append(metar_precheck)
-        metar_recovery_ran = not metar_precheck.ok
-        if metar_precheck.ok:
-            log("metar-armored-repair: skipped; archive is fresh and continuous")
-            skipped.append("metar-armored-repair")
-        else:
-            log("metar-armored-repair: freshness/continuity gate failed; running recovery")
-            results.append(run_step("metar-armored-repair", script("metar_armored.py"), attempts=2, timeout=120))
+        os.environ["PROGNOZAEPIR_EPBY_ONLY"] = "1"
+        skipped.extend(("EPIR/EPPW/EPKS acquisition", "EPIR SYNOP recovery", "EPIR METAR watchdog"))
 
         taf_before = taf_cache_state()
-        results.append(run_step("taf-and-neighbors", script("collect_neighbor_tafs.py"), attempts=3, timeout=120))
+        results.append(run_step("taf-and-neighbors", script("collect_neighbor_tafs_tiered.py"), attempts=3, timeout=120))
         taf_changed = taf_before != taf_cache_state()
         if taf_changed or recovery_cycle:
             results.append(run_step("taf-sanitize", script("sanitize_neighbor_tafs.py"), attempts=1, timeout=60))
@@ -330,14 +298,7 @@ def cycle(*, publish: bool, state_path: Path) -> dict:
             critical=True,
         ))
 
-        if metar_recovery_ran:
-            results.append(run_step("metar-freshness", script("check_epir_archive_freshness.py", "--metar-only"), attempts=1, timeout=60))
-        else:
-            log("metar-freshness: skipped; precheck already passed and no repair was needed")
-            skipped.append("metar-freshness")
-
-        skipped.append("synop-archive-audit")
-        results.append(run_step("taf-freshness", script("check_epir_archive_freshness.py", "--taf-only", "--all-tafs"), attempts=1, timeout=60))
+        skipped.extend(("EPIR METAR freshness", "EPIR SYNOP freshness", "EPIR/EPPW/EPKS TAF freshness"))
 
         cleanup_staging()
         if publish:

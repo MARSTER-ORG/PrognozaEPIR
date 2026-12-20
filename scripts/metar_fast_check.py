@@ -113,7 +113,7 @@ def capture_imgw_neighbor_observations(payload: object) -> dict:
     counts = {}
     if not isinstance(payload, dict):
         return counts
-    for station in sorted(neighbor.NEIGHBORS):
+    for station in (('EPBY',) if os.environ.get('PROGNOZAEPIR_EPBY_ONLY') == '1' else sorted(neighbor.NEIGHBORS)):
         node = payload.get(station)
         metars = node.get("metars") if isinstance(node, dict) else None
         raws = []
@@ -150,6 +150,8 @@ def fetch_fast_imgw_reports() -> list[dict]:
             capture_imgw_neighbor_observations(payload)
         except Exception as exc:
             print(f"IMGW Aviation neighbor archive warning: {exc}", flush=True)
+        if os.environ.get("PROGNOZAEPIR_EPBY_ONLY") == "1":
+            return []  # EPBY neighbor capture is already durable; never decode EPIR.
         rows = live._decode_imgw_payload(payload, "metar-fast")
         print(f"IMGW Aviation fast selected query=metar rows={len(rows)}", flush=True)
         return rows

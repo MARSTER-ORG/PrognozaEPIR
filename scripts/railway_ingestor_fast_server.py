@@ -22,6 +22,8 @@ import railway_ingestor_lowmem_server as base
 import railway_ingestor_event_server as event
 import railway_ingestor_compressed_server  # noqa: F401 - installs gzip handler patch
 
+os.environ["PROGNOZAEPIR_EPBY_ONLY"] = "1"
+
 FAST_ENABLED = os.environ.get("METAR_FAST_CHECK_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
 PROBE_INTERVAL_SECONDS = max(30, int(os.environ.get("IMGW_AVIATION_PROBE_INTERVAL_SECONDS", "60")))
 SCHEDULER_POLL_SECONDS = max(2, int(os.environ.get("METAR_FAST_SCHEDULER_POLL_SECONDS", "5")))
@@ -57,7 +59,7 @@ def _fast_archive_signature(now: datetime) -> tuple:
     for offset in (0, 1):
         day = now - timedelta(days=offset)
         for kind in ("metar", "speci"):
-            path = base.ARCHIVE / kind / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}.jsonl"
+            path = base.ARCHIVE / "neighbors" / "epby" / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}.jsonl"
             try:
                 stat = path.stat()
                 items.append((path.as_posix(), stat.st_size, stat.st_mtime_ns))

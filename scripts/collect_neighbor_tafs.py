@@ -4,6 +4,7 @@ from __future__ import annotations
 import calendar
 import html
 import json
+import os
 import re
 import time
 import urllib.parse
@@ -16,6 +17,10 @@ from pathlib import Path
 import neighbor_observations as neighbor_obs
 
 STATIONS = ("EPIR", "EPBY", "EPPW", "EPKS")
+
+
+def active_stations() -> tuple[str, ...]:
+    return ("EPBY",) if os.environ.get("PROGNOZAEPIR_EPBY_ONLY") == "1" else STATIONS
 OUT = Path("data/taf/neighbors.json")
 EPIR_HISTORY = Path("data/taf/epir")
 EPIR_LATEST = Path("data/taf/latest.json")
@@ -360,7 +365,7 @@ def persist_epir_current(row: dict) -> bool:
 
 
 def add_candidate(store: dict[str, list[dict]], station: str, raw: str, source: str, url: str) -> None:
-    if station not in STATIONS or not raw:
+    if station not in active_stations() or not raw:
         return
     raw = normalize_taf(raw)
     if re.search(r"\b(?:NIL|CNL)\b", raw, re.I) or not re.search(r"\b\d{4}/\d{4}\b", raw):
@@ -389,18 +394,18 @@ def collect_candidates() -> dict[str, list[dict]]:
 
     # Official Awiacja page remains an independent fallback. Try station-scoped
     # URLs as well as the combined page to reduce stale cached fragments.
-    for url in [f"{IMGW_URL}?aport={sid}" for sid in STATIONS] + [IMGW_URL]:
+    for url in [f"{IMGW_URL}?aport={sid}" for sid in active_stations()] + [IMGW_URL]:
         jobs.append(("multi", None, url, "IMGW Awiacja", IMGW_URL))
 
     # AWC independent fallback. Query stations separately: the endpoint may
     # reject a mixed list when one military identifier has no current record.
-    for sid in STATIONS:
+    for sid in active_stations():
         url = AWC_BASE + "?" + urllib.parse.urlencode({"ids": sid, "format": "raw"})
         jobs.append(("multi", None, url, "AWC", AWC_BASE))
 
     # PilotHub exposes IMGW-fed TAFs and often has current military cycles when
     # a direct browser request is blocked by CORS.
-    for sid in STATIONS:
+    for sid in active_stations():
         for url in PILOTHUB_PAGES.get(sid, ()):
             jobs.append(("station", sid, url, "PilotHub / IMGW", url))
 
@@ -464,10 +469,10 @@ def main() -> int:
     old = load_existing()
     old_st = old.get("stations") or {}
     candidates = collect_candidates()
-    new_st: dict[str, dict] = {}
+    new_st: dict[str, dict] = dict(old_st)
     changed = False
 
-    for sid in STATIONS:
+    for sid in active_stations():
         best = select_best(sid, candidates.get(sid, []))
         prev = old_st.get(sid) or {}
         if best:
@@ -502,7 +507,7 @@ def main() -> int:
     # EPIR is special: unlike neighboring TAFs it is historical verification
     # data. Persist the selected current bulletin into the staging paths that
     # message_archive.py consumes in this same central ingest cycle.
-    if persist_epir_current(new_st.get("EPIR") or {}):
+    if "EPIR" in active_stations() and persist_epir_current(new_st.get("EPIR") or {}):
         changed = True
 
     payload = {
@@ -522,7 +527,7 @@ def main() -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("Updated", OUT)
-    for sid in STATIONS:
+    for sid in active_stations():
         row = new_st[sid]
         current = "CURRENT" if row.get("raw") and is_current(row["raw"]) else "STALE"
         print(sid, current, row.get("source"), row.get("raw") or "NIL")

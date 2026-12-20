@@ -167,7 +167,7 @@ def _missing_current(store: dict[str, list[dict]]) -> set[str]:
     now = datetime.now(timezone.utc)
     return {
         sid
-        for sid in legacy.STATIONS
+        for sid in legacy.active_stations()
         if not any(_meets_expected_cycle(sid, row, now) for row in store.get(sid, []))
     }
 
@@ -185,7 +185,7 @@ def _collect_awc_neighbor_observations() -> None:
     AWC is a separate provider, queried once for the three nearby stations.
     It is not a replacement for EPIR's authoritative IMGW aviation feed.
     """
-    ids = ",".join(sorted(legacy.neighbor_obs.NEIGHBORS))
+    ids = ",".join(sorted(set(legacy.neighbor_obs.NEIGHBORS) & set(legacy.active_stations())))
     url = "https://aviationweather.gov/api/data/metar?" + urllib.parse.urlencode({
         "ids": ids, "format": "raw",
     })
@@ -194,7 +194,7 @@ def _collect_awc_neighbor_observations() -> None:
         if not page:
             print("Neighbor OBS AWC: no current reports")
             return
-        for station in sorted(legacy.neighbor_obs.NEIGHBORS):
+        for station in sorted(set(legacy.neighbor_obs.NEIGHBORS) & set(legacy.active_stations())):
             result = legacy.neighbor_obs.capture_pilothub_page(
                 station, page, url, source="AWC METAR",
             )
@@ -206,7 +206,7 @@ def _collect_awc_neighbor_observations() -> None:
 def _collect_pilothub(store: dict[str, list[dict]]) -> None:
     jobs = [
         (sid, url)
-        for sid in legacy.STATIONS
+        for sid in legacy.active_stations()
         for url in legacy.PILOTHUB_PAGES.get(sid, ())
     ]
     with ThreadPoolExecutor(max_workers=max(1, min(4, len(jobs)))) as pool:

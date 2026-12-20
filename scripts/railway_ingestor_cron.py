@@ -12,6 +12,7 @@ then exits so Railway stops billing compute until the next cron invocation.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import railway_ingestor_event_server as event  # noqa: E402
 
 
 def main() -> int:
+    os.environ["PROGNOZAEPIR_EPBY_ONLY"] = "1"
     results: dict[str, object] = {}
 
     bootstrap = event.bootstrap_from_github()
@@ -93,3 +95,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

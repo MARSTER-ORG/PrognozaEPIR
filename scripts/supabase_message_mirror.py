@@ -161,6 +161,8 @@ def read_messages(lookback_days: int, all_history: bool = False) -> tuple[list[d
     for path in files:
         add_jsonl(path, found)
     snapshot_added = add_neighbor_snapshot(found)
+    if os.environ.get("PROGNOZAEPIR_EPBY_ONLY") == "1" and not all_history:
+        found = {key: row for key, row in found.items() if str(row.get("station") or "").upper() == "EPBY"}
     rows = sorted(found.values(), key=lambda m: (str(m.get("message_time") or ""), stable_id(m)))
     return rows, snapshot_added
 

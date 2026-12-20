@@ -222,6 +222,7 @@ def main() -> int:
     ap.add_argument("--to-date", help="UTC YYYY-MM-DD inclusive, requires --from-date")
     ap.add_argument("--types", default=",".join(TYPE_CONFIG), help="comma-separated METAR,SPECI,SYNOP,TAF")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--active-only", action="store_true", help="automatic mirror: EPBY METAR/SPECI only; historical imports remain explicit")
     args = ap.parse_args()
 
     start, end = resolve_window(args)
@@ -233,7 +234,8 @@ def main() -> int:
     db_rows: list[dict] = []
     fetched_by_type: Counter[str] = Counter()
     for kind in kinds:
-        for station in STATIONS_BY_TYPE[kind]:
+        stations = (("EPBY",) if kind in {"METAR", "SPECI"} else ()) if args.active_only else STATIONS_BY_TYPE[kind]
+        for station in stations:
             rows = fetch_type(kind, start, end, station=station)
             db_rows.extend(rows)
             fetched_by_type[kind] += len(rows)

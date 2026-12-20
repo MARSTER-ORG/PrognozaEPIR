@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 from pathlib import Path
 
@@ -80,7 +81,7 @@ def main() -> int:
     stations = payload.get("stations") or {}
     changed = False
 
-    for station in STATIONS:
+    for station in (('EPBY',) if os.environ.get('PROGNOZAEPIR_EPBY_ONLY') == '1' else STATIONS):
         row = stations.get(station) or {}
         raw = row.get("raw")
         if not raw:
