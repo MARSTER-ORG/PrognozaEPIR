@@ -1,305 +1,33 @@
-name: Deploy PrognozaEPIR to GitHub Pages
-
+name: Deploy PrognozaEPIR frozen notice
 on:
   push:
     branches: [main]
-  pull_request:
+    paths: ['.github/workflows/pages-v2.yml']
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-frozen
   cancel-in-progress: true
-
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Prepare canonical site
-        run: |
-          python3 scripts/prepare_pages_v241.py
-          python3 scripts/wire_fog_mifg_utc_runtime.py
-          printf '{"commit":"%s","built_at":"%s"}\n' \
-            "$GITHUB_SHA" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > _site/pages-build.json
-
-      - name: Validate JavaScript and runtime tests
-        run: |
-          python3 -m py_compile scripts/prepare_pages.py scripts/prepare_pages_v241.py scripts/wire_fog_mifg_utc_runtime.py scripts/build_consensus_cloud_calibration.py scripts/consensus_cloud_two_month_audit.py
-          for f in \
-            theme.js taf-engine-v2.js taf-engine-v24.js taf-engine-v241.js taf-engine-v242.js taf-engine-v243.js taf-semantic-gate-v1.js taf-fog-visibility-coherence-v1.js taf-validity-v1.js taf-observation-fusion-v1.js taf-ai-compose-guard-v1.js taf-convection-evidence-v1.js convection-horizon-12h.js taf-fog-policy.js taf-fog-mode-sync.js taf-app-v25.js taf-runtime-bootstrap.js \
-            message-archive-client.js neighbor-observation-context.js fog-engine.js fog-engine-v244.js fog-index-bridge.js fog-index-mode-guard.js fog-meteogram-overlay.js fog-section-info-fix.js visibility-nwp-calibration.js meteogram-vis-comparison.js \
-            visual-style-fix.js meteogram-visfog-cleanup.js meteogram-visfog-split.js meteogram-wind-zero.js meteogram-precipitation-types.js meteogram-precipitation-evidence.js meteogram-precipitation-intelligence.js meteogram-precipitation-continuity.js meteogram-precip-compact-info.js meteogram-cloud-bands.js cloud-consensus-calibration.js scripts/archive_consensus_cloud_profile.js radar-risk-policy.js lightning-alert-sw.js opera-nowcast.js opera-convection-bridge.js \
-            _site/theme.js _site/taf-engine-v2.js _site/taf-engine-v24.js _site/taf-engine-v241.js _site/taf-engine-v242.js _site/taf-engine-v243.js _site/taf-fog-visibility-coherence-v1.js _site/taf-validity-v1.js _site/taf-observation-fusion-v1.js _site/taf-ai-compose-guard-v1.js _site/taf-convection-evidence-v1.js _site/convection-horizon-12h.js _site/taf-fog-policy.js _site/taf-fog-mode-sync.js _site/taf-app-v25.js _site/taf-runtime-bootstrap.js \
-            _site/fog-engine.js _site/fog-engine-v244.js _site/fog-index-bridge.js _site/fog-index-mode-guard.js _site/fog-meteogram-overlay.js _site/fog-section-info-fix.js _site/visibility-nwp-calibration.js _site/meteogram-vis-comparison.js \
-            _site/meteogram-visfog-cleanup.js _site/meteogram-visfog-split.js _site/meteogram-wind-zero.js _site/meteogram-precipitation-types.js _site/meteogram-precipitation-evidence.js _site/meteogram-precipitation-intelligence.js _site/meteogram-precipitation-continuity.js _site/meteogram-precip-compact-info.js _site/meteogram-cloud-bands.js _site/cloud-consensus-calibration.js _site/radar-risk-policy.js _site/lightning-alert-sw.js; do
-            node --check "$f"
-          done
-          node tests/taf-engine-v2.test.js
-          node tests/taf-engine-v24.test.js
-          node tests/taf-engine-v241.test.js
-          node tests/taf-engine-v242.test.js
-          node tests/taf-engine-v243.test.js
-          node tests/taf-semantic-gate.test.js
-          node tests/taf-fog-visibility-coherence.test.js
-          node tests/taf-current-only-quiet-ai.test.js
-          node tests/taf-ai-compose-guard.test.js
-          node tests/taf-convection-evidence.test.js
-          node tests/taf-observation-regional.test.js
-          node tests/visibility-comparison.test.js
-          node tests/meteogram-nwp-visibility-details.test.js
-          python3 tests/test_visibility_nwp_calibration.py
-          node tests/fog-vnext-production.test.js
-          node tests/fog-legacy-source-recovery.test.js
-          node tests/fog-consensus-bridge.test.js
-          python3 tests/test_pages_verify_pipefail.py
-          node tests/br-engine.test.js
-          node tests/br-visibility-gate.test.js
-          node tests/meteogram-cloud-bands.test.js
-          node tests/meteogram-cloudbase-hourly-dots.test.js
-          node tests/cloud-consensus-calibration.test.js
-          node tests/cloud-consensus-archive.test.js
-          python3 tests/test_consensus_cloud_calibration.py
-          python3 tests/test_supabase_ingest_resilience.py
-          node tests/meteogram-cloud-tooltip.test.js
-          node tests/meteogram-coverage.test.js
-          node tests/meteogram-day-night.test.js
-          node tests/meteogram-wind-zero.test.js
-          node tests/meteogram-precipitation-types.test.js
-          node tests/meteogram-precipitation-evidence.test.js
-          node tests/meteogram-shower-cloud-consistency.test.js
-          node tests/meteogram-precipitation-continuity.test.js
-          node tests/meteogram-precipitation-intelligence.test.js
-          node tests/meteogram-precip-compact-info.test.js
-          node tests/precipitation-qualification.test.js
-          python3 tests/test_precipitation_learning.py
-          python3 tests/test_precipitation_qualification.py
-          python3 scripts/verify_precipitation_artifact.py _site
-          node tests/runtime-integration-contract.test.js
-
-      - name: Browser QA of precipitation on desktop and mobile
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
-          npm install --prefix "$RUNNER_TEMP/precip-smoke" --no-audit --no-fund playwright@1.62.1
-          python3 -m http.server 8765 --directory _site >"$RUNNER_TEMP/precip-http.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid"' EXIT
-          PAGE_URL=http://127.0.0.1:8765/ NODE_PATH="$RUNNER_TEMP/precip-smoke/node_modules" node scripts/precipitation_browser_smoke.cjs
-
-      - name: Validate canonical artifact
-        run: |
-          python3 - <<'PY'
-          import json
-          import re
-          from pathlib import Path
-
-          site = Path('_site')
-          required = [
-              'index.html','fog.html','radar.html','taf.html','sat-fog.html','arch.html','theme.js','app.css',
-              'taf-engine-v2.js','taf-engine-v24.js','taf-engine-v241.js','taf-engine-v242.js','taf-engine-v243.js','taf-fog-visibility-coherence-v1.js','taf-validity-v1.js','taf-observation-fusion-v1.js','taf-ai-compose-guard-v1.js','taf-convection-evidence-v1.js','convection-horizon-12h.js','taf-fog-policy.js','taf-fog-mode-sync.js','taf-app-v25.js','taf-runtime-bootstrap.js',
-              'fog-engine.js','fog-engine-v244.js','fog-index-bridge.js','fog-index-mode-guard.js','fog-meteogram-overlay.js','fog-section-info-fix.js','meteogram-visfog-cleanup.js','meteogram-wind-zero.js','meteogram-precipitation-types.js','meteogram-precipitation-evidence.js','meteogram-precipitation-intelligence.js','meteogram-precipitation-continuity.js','meteogram-precip-compact-info.js','visibility-nwp-calibration.js','meteogram-vis-comparison.js',
-              'radar-risk-policy.js','lightning-alert-sw.js','cloud-consensus-calibration.js',
-              'pages-build.json','data/messages/latest.json','data/messages/recent.json','data/messages/status.json',
-              'data/learning/adaptive-weights.json','data/learning/fog-event-skill.json','data/learning/model-verification.json'
-          ]
-          missing = [p for p in required if not (site / p).is_file() or (site / p).stat().st_size == 0]
-          if missing:
-              raise SystemExit(f'missing Pages assets: {missing}')
-
-          for p in ['pages-build.json','data/messages/latest.json','data/messages/recent.json','data/messages/status.json','data/learning/adaptive-weights.json','data/learning/fog-event-skill.json','data/learning/model-verification.json']:
-              json.loads((site / p).read_text(encoding='utf-8'))
-
-          index = (site / 'index.html').read_text(encoding='utf-8')
-          theme = (site / 'theme.js').read_text(encoding='utf-8')
-          fog = (site / 'fog.html').read_text(encoding='utf-8')
-          cloudbase = (site / 'meteogram-visfog-split.js').read_text(encoding='utf-8')
-          cloudbase_legend = (site / 'meteogram-visfog-cleanup.js').read_text(encoding='utf-8')
-          fog_engine = (site / 'fog-engine.js').read_text(encoding='utf-8')
-          fog244 = (site / 'fog-engine-v244.js').read_text(encoding='utf-8')
-          bridge = (site / 'fog-index-bridge.js').read_text(encoding='utf-8')
-          mode_guard = (site / 'fog-index-mode-guard.js').read_text(encoding='utf-8')
-          overlay = (site / 'fog-meteogram-overlay.js').read_text(encoding='utf-8')
-          hover = (site / 'meteogram-visfog-cleanup.js').read_text(encoding='utf-8')
-          taf = (site / 'taf.html').read_text(encoding='utf-8')
-          taf_mode_sync = (site / 'taf-fog-mode-sync.js').read_text(encoding='utf-8')
-          taf_app = (site / 'taf-app-v25.js').read_text(encoding='utf-8')
-          taf_bootstrap = (site / 'taf-runtime-bootstrap.js').read_text(encoding='utf-8')
-
-          for marker in ['theme.js?v=','app.css?v=','fog-index-bridge.js?v=','fog-index-mode-guard.js?v=','fog-meteogram-overlay.js?v=','meteogram-wind-zero.js?v=','utc-ui-guard.js?v=','cloud-consensus-calibration.js?v=']:
-              if marker not in index: raise SystemExit(f'index contract missing: {marker}')
-          if index.count('meteogram-wind-zero.js?v=') != 1:
-              raise SystemExit('wind colour module not loaded exactly once')
-          if index.index('meteogram-wind-zero.js?v=') > index.index('meteogram-visfog-cleanup.js?v='):
-              raise SystemExit('wind colour palette must load before canonical wind renderer')
-          wind_renderer = (site / 'meteogram-visfog-cleanup.js').read_text(encoding='utf-8')
-          for token in ['windVisual.segments(a.WS,b.WS)', 'windTicks', 'sample(\'>25\',\'#d93a3a\')']:
-              if token not in wind_renderer:
-                  raise SystemExit(f'visible wind speed thresholds missing in canonical renderer: {token}')
-          if 'drawHourlyBaseDots(d,p,x)' not in cloudbase:
-              raise SystemExit('cloudbase must draw hourly dots in production')
-          if "dot('BKN/OVC (≥5/8)'" not in cloudbase_legend:
-              raise SystemExit('cloudbase hourly dots missing in active legend')
-          if '["taf.html","TAF GENERATOR","taf"]' not in theme:
-              raise SystemExit('shared navigation is missing TAF Generator')
-          if re.search(r'<a[^>]+class="control-link"[^>]+href="taf\.html', index, re.I):
-              raise SystemExit('duplicate TAF control leaked into meteogram controls')
-          for asset in ['fog-engine-v244.js','fog-engine.js','observation-engine.js','mifg-engine.js','br-engine.js','fog-summary-layout.js','fog-mode-switch.js']:
-              if re.search(rf'<script\s+src=["\']{re.escape(asset)}(?:\?[^"\']*)?["\']', index, re.I):
-                  raise SystemExit(f'duplicate Fog runtime leaked into index: {asset}')
-          if 'theme-control.js' in index:
-              raise SystemExit('legacy theme-control.js leaked into index artifact')
-
-          for marker in ['id="epirGlobalNav"','id="fogStandaloneMount"','fog-engine-v244.js?v=','fog-engine.js?v=','theme.js?v=','app.css?v=']:
-              if marker not in fog: raise SystemExit(f'native fog page contract missing: {marker}')
-          if 'theme-control.js' in fog:
-              raise SystemExit('legacy theme-control.js leaked into fog artifact')
-          for marker in ['<iframe','fogRuntime','index.html?fogpanel=','<canvas','canvasViewport','MutationObserver','ResizeObserver','epir-pages-compat-','observation-engine.js','fog-meteogram-overlay.js','shortcut-mode.js']:
-              if marker in fog: raise SystemExit(f'forbidden meteogram/dead marker in fog.html: {marker}')
-          if 'PrognozaEPIRFogLegacySeries' not in fog_engine:
-              raise SystemExit('LEGACY Fog series export missing')
-
-          for marker in ["const V='2.4.4',H=3600e3,ACTIVE=60",'PrognozaEPIRFogRenderThreshold=ACTIVE','PrognozaEPIRBRSeries=br','PrognozaEPIRMIFG={']:
-              if marker not in fog244: raise SystemExit(f'Fog 2.4.4 threshold/runtime contract missing: {marker}')
-          for marker in ['const ACTIVE=60','PrognozaEPIRFogRenderThreshold=ACTIVE','PrognozaEPIRBRSeries','PrognozaEPIRMIFGSeries']:
-              if marker not in bridge: raise SystemExit(f'Fog bridge threshold contract missing: {marker}')
-          for marker in ['prognozaepir-fog-engine-mode','return localStorage.getItem(KEY)===VNEXT?VNEXT:LEGACY','mode===VNEXT?window.PrognozaEPIRFogVNextSeries:window.PrognozaEPIRFogLegacySeries','window.PrognozaEPIRFogMode=Object.freeze']:
-              if marker not in mode_guard: raise SystemExit(f'Fog Legacy-default mode guard missing: {marker}')
-          for marker in ['FOG_DRAW_THRESHOLD=60','MIFG_DRAW_THRESHOLD=60','BR_DRAW_THRESHOLD=60','FOG_INFO_THRESHOLD=60','MIFG_INFO_THRESHOLD=60','BR_INFO_THRESHOLD=60']:
-              if marker not in overlay: raise SystemExit(f'Fog overlay threshold contract missing: {marker}')
-          for marker in ['FOG_TOOLTIP_THRESHOLD = 60','function brAt(t,visibleVis)','Zamglenie · BR','data-epir-br-hover']:
-              if marker not in hover: raise SystemExit(f'Fog quick-preview contract missing: {marker}')
-
-          for marker in ['TAF ENGINE 2.4.3 ·','taf-engine-v242.js?v=2.4.2-cloud-fog','taf-fog-mode-sync.js?v=20260924-legacy-sync1','taf-runtime-bootstrap.js?v=20260919-1','id="tafFogSource"','Fog source: LEGACY']:
-              if marker not in taf: raise SystemExit(f'TAF contract missing: {marker}')
-          if 'data-taf-fog-mode' in taf:
-              raise SystemExit('TAF must not expose a page-local Legacy/vNext selector')
-          for marker in ['prognozaepir-fog-engine-mode','return localStorage.getItem(KEY)===VNEXT?VNEXT:LEGACY','seriesForTaf:seriesForSelected',"Object.defineProperty(patched,'TAF_FOG_MODE'"]:
-              if marker not in taf_mode_sync: raise SystemExit(f'TAF Legacy-default mode sync missing: {marker}')
-          for marker in ['taf-engine-v243.js?v=${BUILD}', "QUALITY_VERSION !== ENGINE_LABEL"]:
-              if marker not in taf_bootstrap: raise SystemExit(f'TAF 2.4.3 bootstrap contract missing: {marker}')
-          for marker in ['const mode=Policy.TAF_FOG_MODE','Policy.seriesForTaf(w)','Fog source: ${fogLabel}']:
-              if marker not in taf_app: raise SystemExit(f'TAF active Fog policy contract missing: {marker}')
-          for forbidden in ['Policy.selectedMode(', 'Policy.seriesForMode(']:
-              if forbidden in taf_app: raise SystemExit(f'TAF app bypasses the active Fog policy: {forbidden}')
-          PY
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: _site
-
   deploy:
-    if: github.event_name != 'pull_request'
-    needs: build
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Deploy to GitHub Pages
+      - uses: actions/configure-pages@v5
+      - name: Prepare static notice
+        run: |
+          mkdir -p _site
+          cat > _site/index.html <<'HTML'
+          <!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>PrognozaEPIR — Projekt zamrożony</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101827;color:#e5edf8;font:18px system-ui;text-align:center}main{padding:24px}h1{font-size:clamp(28px,6vw,48px)}span{font-size:56px;color:#93c5fd}p{color:#b7c5d8}</style></head><body><main><span aria-hidden="true">❄</span><p>PrognozaEPIR</p><h1>Projekt zamrożony</h1><p>Działanie i rozwój systemu zostały zawieszone do odwołania.</p></main></body></html>
+          HTML
+          cp _site/index.html _site/404.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
         id: deployment
-        uses: actions/deploy-pages@v4
-
-      - name: Verify live native Fog page and TAF startup
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          set -euo pipefail
-          # Avoid printf | grep -q: grep closes early on a match and triggers
-          # SIGPIPE under pipefail for large deployed JavaScript assets.
-          contains() {
-            [[ "$1" == *"$2"* ]]
-          }
-          base="${PAGE_URL%/}"
-          for attempt in $(seq 1 18); do
-            marker="$(curl -fsSL --max-time 15 "${base}/pages-build.json?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            index="$(curl -fsSL --max-time 15 "${base}/index.html?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            fog="$(curl -fsSL --max-time 15 "${base}/fog.html?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            fog244="$(curl -fsSL --max-time 15 "${base}/fog-engine-v244.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            fogguard="$(curl -fsSL --max-time 15 "${base}/fog-index-mode-guard.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            overlay="$(curl -fsSL --max-time 15 "${base}/fog-meteogram-overlay.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            hover="$(curl -fsSL --max-time 15 "${base}/meteogram-visfog-cleanup.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            theme="$(curl -fsSL --max-time 15 "${base}/theme.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            css="$(curl -fsSL --max-time 15 "${base}/app.css?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            fogengine="$(curl -fsSL --max-time 15 "${base}/fog-engine.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            taf="$(curl -fsSL --max-time 15 "${base}/taf.html?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            tafmodesync="$(curl -fsSL --max-time 15 "${base}/taf-fog-mode-sync.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            tafbootstrap="$(curl -fsSL --max-time 15 "${base}/taf-runtime-bootstrap.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            taf243="$(curl -fsSL --max-time 15 "${base}/taf-engine-v243.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            tafapp="$(curl -fsSL --max-time 15 "${base}/taf-app-v25.js?v=${GITHUB_SHA}" 2>/dev/null || true)"
-            if contains "$marker" "$GITHUB_SHA" \
-              && contains "$index" 'fog-index-bridge.js?v=' \
-              && contains "$index" 'fog-index-mode-guard.js?v=' \
-              && contains "$index" 'fog-meteogram-overlay.js?v=' \
-              && contains "$fog" 'id="epirGlobalNav"' \
-              && contains "$fog" 'id="fogStandaloneMount"' \
-              && contains "$fog" 'theme.js?v=' \
-              && contains "$fog" 'app.css?v=' \
-              && contains "$fog" 'fog-engine-v244.js?v=' \
-              && contains "$fog" 'fog-engine.js?v=' \
-              && ! contains "$fog" 'theme-control.js' \
-              && ! contains "$fog" '<iframe' \
-              && ! contains "$fog" 'index.html?fogpanel=' \
-              && ! contains "$fog" 'fogRuntime' \
-              && contains "$fog244" "ACTIVE=60" \
-              && contains "$fogguard" 'return localStorage.getItem(KEY)===VNEXT?VNEXT:LEGACY' \
-              && contains "$fogguard" 'PrognozaEPIRFogMode=Object.freeze' \
-              && contains "$overlay" 'MIFG_DRAW_THRESHOLD=60' \
-              && contains "$overlay" 'BR_DRAW_THRESHOLD=60' \
-              && contains "$hover" 'FOG_TOOLTIP_THRESHOLD = 60' \
-              && contains "$hover" 'Zamglenie · BR' \
-              && contains "$theme" 'prognozaepir.theme.preference' \
-              && contains "$theme" '["taf.html","TAF GENERATOR","taf"]' \
-              && ! contains "$index" '>GENERATOR TAF</a>' \
-              && contains "$css" 'EPIR-SHARED-START' \
-              && contains "$fogengine" 'PrognozaEPIRFogLegacySeries' \
-              && contains "$taf" 'TAF ENGINE 2.4.3 ·' \
-              && contains "$taf" 'taf-engine-v242.js?v=2.4.2-cloud-fog' \
-              && contains "$taf" 'taf-fog-mode-sync.js?v=20260924-legacy-sync1' \
-              && contains "$taf" 'id="tafFogSource"' \
-              && contains "$taf" 'Fog source: LEGACY' \
-              && contains "$tafmodesync" 'return localStorage.getItem(KEY)===VNEXT?VNEXT:LEGACY' \
-              && contains "$tafmodesync" 'seriesForTaf:seriesForSelected' \
-              && ! contains "$taf" 'data-taf-fog-mode' \
-              && contains "$tafbootstrap" 'taf-engine-v243.js?v=${BUILD}' \
-              && contains "$taf243" 'prevailingWindFullPeriodWhenNoSignificantChange' \
-              && contains "$tafapp" 'const mode=Policy.TAF_FOG_MODE' \
-              && contains "$tafapp" 'Policy.seriesForTaf(w)'; then
-              echo "GitHub Pages serves commit $GITHUB_SHA with Legacy-default Fog selection, FOG/BR/MIFG threshold 60 and TAF 2.4.3 integration."
-              break
-            fi
-            if [ "$attempt" -eq 18 ]; then
-              echo "ERROR: live Pages does not satisfy Legacy-default Fog/TAF 2.4.3 contract." >&2
-              exit 1
-            fi
-            echo "Waiting for Pages/CDN propagation (${attempt}/18)..."
-            sleep 10
-          done
-
-      - name: Verify published precipitation module bytes and script order
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: python3 scripts/verify_precipitation_artifact.py "$PAGE_URL" --expected-commit "$GITHUB_SHA" --compare-source
-
-      - name: Browser smoke test TAF cycles and hourly data
-        timeout-minutes: 6
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          set -euo pipefail
-          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
-          npm install --prefix "$RUNNER_TEMP/taf-smoke" --no-audit --no-fund playwright@1.62.1
-          NODE_PATH="$RUNNER_TEMP/taf-smoke/node_modules" node scripts/taf_browser_smoke.cjs
